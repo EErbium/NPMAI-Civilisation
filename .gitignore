@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# Config
+.env
+config/settings.json
+config/settings.tmp
+*.local.json
+
+# Data & logs
+data/_local_event_buffer.jsonl
+*.log
+npmai_agentic_world/data/_local_event_buffer.jsonl
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+node_modules/
+
+# Frontend
+npmai_agentic_world/web/frontend/tests/node_modules/
+
+# Docker
+.docker/
+
+# Temp
+tmp/
+*.tmp

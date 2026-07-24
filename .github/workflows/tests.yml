@@ -1,0 +1,138 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'  # every Monday at 6 AM UTC
+
+jobs:
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    defaults:
+      run:
+        working-directory: npmai_agentic_world
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            ../requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r ../requirements-dev.txt
+
+      - name: Lint with ruff
+        run: |
+          pip install ruff
+          ruff check . --output-format=github
+
+      - name: Type check with mypy
+        run: |
+          pip install mypy
+          mypy --ignore-missing-imports --follow-imports=skip .
+        continue-on-error: true
+
+      - name: Test with pytest
+        run: |
+          pytest ../tests/ -v --cov=. --cov-report=xml --cov-report=term --timeout=60
+        env:
+          SUPABASE_URL: ""
+          SUPABASE_SERVICE_KEY: ""
+          PYTHONPATH: ${{ github.workspace }}/npmai_agentic_world
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./coverage.xml
+          fail_ci_if_error: false
+
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: npmai_agentic_world/web/frontend/tests
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: npmai_agentic_world/web/frontend/tests/package.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest
+        run: npm test
+
+  project-checks:
+    name: Project Structure Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required files exist
+        run: |
+          missing=0
+          for f in ".env.example" ".gitignore" "requirements.txt" "docker_compose.yaml" "LICENSE" "README.md"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "Some required files are missing!"
+            exit 1
+          fi
+          echo "All required files present."
+
+      - name: Check Dockerfile references exist
+        run: |
+          missing=0
+          for df in "npmai_agentic_world/world/Dockerfile" "npmai_agentic_world/web/Dockerfile"; do
+            if [ ! -f "$df" ]; then
+              echo "MISSING: $df"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            exit 1
+          fi
+          echo "All Dockerfiles present."
+
+      - name: Verify TOOL_CLASSES has 100 entries
+        run: |
+          COUNT=$(python -c "
+import sys
+sys.path.insert(0, 'npmai_agentic_world')
+from config.constants import TOOL_CLASSES
+print(len(TOOL_CLASSES))
+")
+          if [ "$COUNT" != "100" ]; then
+            echo "FAIL: TOOL_CLASSES has $COUNT entries, expected 100"
+            exit 1
+          fi
+          echo "OK: TOOL_CLASSES has 100 entries"
